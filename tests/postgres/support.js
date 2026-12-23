@@ -30,10 +30,26 @@ export function createIntegrationContext() {
   const deviceIds = [];
   const eventIds = [];
   const commandIds = [];
+  const serviceClientIds = [];
+  const serviceCredentialIds = [];
+  const deviceCredentialIds = [];
+  const deviceEnrollmentIds = [];
+  const serviceStoreGrants = [];
 
   return {
     runId: randomUUID(),
-    ids: { storeIds, sectorIds, deviceIds, eventIds, commandIds },
+    ids: {
+      storeIds,
+      sectorIds,
+      deviceIds,
+      eventIds,
+      commandIds,
+      serviceClientIds,
+      serviceCredentialIds,
+      deviceCredentialIds,
+      deviceEnrollmentIds,
+      serviceStoreGrants
+    },
     track(collection, id) {
       collection.push(id);
       return id;
@@ -43,11 +59,18 @@ export function createIntegrationContext() {
       const cleanupSteps = [
         () => prisma.deviceEvent.deleteMany({ where: { id: { in: eventIds } } }),
         () => prisma.deviceCommand.deleteMany({ where: { id: { in: commandIds } } }),
+        () => prisma.deviceEnrollment.deleteMany({ where: { id: { in: deviceEnrollmentIds } } }),
+        () => prisma.deviceCredential.deleteMany({ where: { id: { in: deviceCredentialIds } } }),
+        () => prisma.serviceCredential.deleteMany({ where: { id: { in: serviceCredentialIds } } }),
+        ...serviceStoreGrants.map(({ serviceClientId, storeId }) => () =>
+          prisma.serviceStoreGrant.deleteMany({ where: { serviceClientId, storeId } })
+        ),
         () => prisma.device.deleteMany({ where: { id: { in: deviceIds } } }),
         ...[...sectorIds].reverse().map((id) => () =>
           prisma.sector.deleteMany({ where: { id } })
         ),
-        () => prisma.store.deleteMany({ where: { id: { in: storeIds } } })
+        () => prisma.store.deleteMany({ where: { id: { in: storeIds } } }),
+        () => prisma.serviceClient.deleteMany({ where: { id: { in: serviceClientIds } } })
       ];
 
       for (const cleanupStep of cleanupSteps) {

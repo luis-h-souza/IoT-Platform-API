@@ -6,7 +6,8 @@ test('uses defaults when environment variables are not provided', () => {
   assert.deepEqual(parseEnv({}), {
     NODE_ENV: 'development',
     PORT: 3000,
-    LOG_LEVEL: 'info'
+    LOG_LEVEL: 'info',
+    DEVICE_ENROLLMENT_TTL_HOURS: 24
   });
 });
 
@@ -19,12 +20,14 @@ test('accepts valid settings and converts a string PORT to a number', () => {
       NODE_ENV: 'test',
       PORT: '3000',
       LOG_LEVEL: 'debug',
+      DEVICE_ENROLLMENT_TTL_HOURS: '48',
       TEST_DATABASE_URL: testDatabaseUrl
     }),
     {
       NODE_ENV: 'test',
       PORT: 3000,
       LOG_LEVEL: 'debug',
+      DEVICE_ENROLLMENT_TTL_HOURS: 48,
       TEST_DATABASE_URL: testDatabaseUrl
     }
   );
@@ -46,6 +49,7 @@ test('accepts pooled and direct Neon PostgreSQL URLs in their respective variabl
     NODE_ENV: 'development',
     PORT: 3000,
     LOG_LEVEL: 'info',
+    DEVICE_ENROLLMENT_TTL_HOURS: 24,
     DATABASE_URL: pooledUrl,
     DIRECT_URL: directUrl
   });
@@ -108,5 +112,21 @@ test('rejects an invalid LOG_LEVEL without including its value in the error', ()
 test('rejects non-decimal PORT representations', () => {
   for (const value of ['3e3', '0xBB8', '+3000', '30 00']) {
     assert.throws(() => parseEnv({ PORT: value }));
+  }
+});
+
+test('validates DEVICE_ENROLLMENT_TTL_HOURS bounds and rejects invalid values without echoing them', () => {
+  assert.equal(parseEnv({ DEVICE_ENROLLMENT_TTL_HOURS: 12 }).DEVICE_ENROLLMENT_TTL_HOURS, 12);
+
+  for (const value of ['', '0']) {
+    assert.throws(() => parseEnv({ DEVICE_ENROLLMENT_TTL_HOURS: value }), /DEVICE_ENROLLMENT_TTL_HOURS/);
+  }
+
+  for (const value of ['721', '24.5', 'secret-invalid-ttl']) {
+    assert.throws(() => parseEnv({ DEVICE_ENROLLMENT_TTL_HOURS: value }), (error) => {
+      assert.match(error.message, /DEVICE_ENROLLMENT_TTL_HOURS/);
+      assert.equal(error.message.includes(value), false);
+      return true;
+    });
   }
 });

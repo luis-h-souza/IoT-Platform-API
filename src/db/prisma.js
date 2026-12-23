@@ -6,9 +6,6 @@ import { env } from '../config/env.js';
 
 let adapter;
 
-const databaseUrl =
-  env.NODE_ENV === 'test' ? env.TEST_DATABASE_URL : env.DIRECT_URL;
-
 if (env.NODE_ENV === 'test') {
   if (!env.TEST_DATABASE_URL) {
     throw new Error('TEST_DATABASE_URL não configurada.');

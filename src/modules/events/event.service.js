@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { CommandStatus } from '../../generated/prisma/enums.ts';
+import { CommandStatus, DeviceStatus } from '../../generated/prisma/enums.ts';
 import { ServiceError } from '../../shared/errors/service-error.js';
 import { transitionDeviceCommand } from '../commands/command.transitions.js';
 import { eventDeviceIdSchema, deviceEventSchema, listDeviceEventsSchema } from './event.schema.js';
@@ -120,6 +120,23 @@ export function createDeviceEventService(
       });
 
       if (existingEvent) {
+        const currentDevice = await prisma.device.findUnique({
+          where: { id: validDeviceId },
+          select: { id: true, status: true }
+        });
+
+        if (!currentDevice) {
+          throw new ServiceError('DEVICE_NOT_FOUND', 'Dispositivo não encontrado.', 404);
+        }
+
+        if (currentDevice.status !== DeviceStatus.ACTIVE) {
+          throw new ServiceError(
+            'DEVICE_NOT_ACTIVE',
+            'O dispositivo precisa estar ativo para enviar eventos.',
+            403
+          );
+        }
+
         if (!sameEvent(existingEvent, { ...event, payload })) {
           throwDuplicateEventConflict();
         }
@@ -134,11 +151,19 @@ export function createDeviceEventService(
           async (transaction) => {
             const device = await transaction.device.findUnique({
               where: { id: validDeviceId },
-              select: { id: true }
+              select: { id: true, status: true }
             });
 
             if (!device) {
               throw new ServiceError('DEVICE_NOT_FOUND', 'Dispositivo não encontrado.', 404);
+            }
+
+            if (device.status !== DeviceStatus.ACTIVE) {
+              throw new ServiceError(
+                'DEVICE_NOT_ACTIVE',
+                'O dispositivo precisa estar ativo para enviar eventos.',
+                403
+              );
             }
 
             if (commandId) {

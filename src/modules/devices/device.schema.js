@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DeviceFunction, DeviceStatus } from '../../generated/prisma/enums.ts';
+import { DeviceFunction } from '../../generated/prisma/enums.ts';
 import { sectorIdSchema } from '../sectors/sector.schema.js';
 
 const optionalFirmwareVersionSchema = z.string().trim().min(1).nullable().optional();
@@ -21,8 +21,7 @@ export const updateDeviceSchema = z
     name: z.string().trim().min(1).optional(),
     function: z.enum(DeviceFunction).optional(),
     firmwareVersion: optionalFirmwareVersionSchema,
-    sectorId: sectorIdSchema.optional(),
-    status: z.enum(DeviceStatus).optional()
+    sectorId: sectorIdSchema.optional()
   })
   .strict()
   .refine((data) => Object.keys(data).length > 0, {

@@ -2,19 +2,24 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
-const portSchema = z.preprocess(
-  (value) => {
-    if (typeof value !== 'string') return value;
+function integerEnvSchema({ min, max, defaultValue }) {
+  return z.preprocess(
+    (value) => {
+      if (typeof value !== 'string') return value;
 
-    const normalizedValue = value.trim();
+      const normalizedValue = value.trim();
 
-    if (normalizedValue === '') return value;
-    if (!/^\d+$/.test(normalizedValue)) return Number.NaN;
+      if (normalizedValue === '') return value;
+      if (!/^\d+$/.test(normalizedValue)) return Number.NaN;
 
-    return Number(normalizedValue);
-  },
-  z.number().int().min(1).max(65535).default(3000)
-);
+      return Number(normalizedValue);
+    },
+    z.number().int().min(min).max(max).default(defaultValue)
+  );
+}
+
+const portSchema = integerEnvSchema({ min: 1, max: 65535, defaultValue: 3000 });
+const enrollmentTtlHoursSchema = integerEnvSchema({ min: 1, max: 720, defaultValue: 24 });
 
 function isNeonPostgresUrl(value) {
   try {
@@ -70,6 +75,7 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: portSchema,
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).default('info'),
+  DEVICE_ENROLLMENT_TTL_HOURS: enrollmentTtlHoursSchema,
 
   DATABASE_URL: optionalNeonUrl(true),
   DIRECT_URL: optionalNeonUrl(false),
@@ -98,6 +104,7 @@ const fieldProblems = {
   NODE_ENV: 'deve ser development, test ou production.',
   PORT: 'deve ser um inteiro entre 1 e 65535 e não pode estar vazio.',
   LOG_LEVEL: 'deve ser error, warn, info ou debug.',
+  DEVICE_ENROLLMENT_TTL_HOURS: 'deve ser um inteiro entre 1 e 720 e não pode estar vazio.',
   DATABASE_URL: 'deve ser uma URL PostgreSQL da Neon com hostname pooled (-pooler).',
   DIRECT_URL: 'deve ser uma URL PostgreSQL da Neon sem o sufixo -pooler.',
   TEST_DATABASE_URL: 'deve apontar para o PostgreSQL local autorizado e só pode ser usada em test.'

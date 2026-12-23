@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { CommandStatus } from '../../src/generated/prisma/enums.ts';
+import { CommandStatus, DeviceStatus } from '../../src/generated/prisma/enums.ts';
 import { createDeviceEventService } from '../../src/modules/events/event.service.js';
 
 const deviceId = '11111111-1111-4111-8111-111111111111';
@@ -9,10 +9,10 @@ const otherDeviceId = '22222222-2222-4222-8222-222222222222';
 const commandId = '33333333-3333-4333-8333-333333333333';
 const fixedNow = new Date('2026-11-05T12:00:00.000Z');
 
-function makeEventPrisma({ commands = [] } = {}) {
+function makeEventPrisma({ commands = [], deviceStatus = DeviceStatus.ACTIVE } = {}) {
   const devices = new Map([
-    [deviceId, { id: deviceId, lastSeenAt: null }],
-    [otherDeviceId, { id: otherDeviceId, lastSeenAt: null }]
+    [deviceId, { id: deviceId, status: deviceStatus, lastSeenAt: null }],
+    [otherDeviceId, { id: otherDeviceId, status: deviceStatus, lastSeenAt: null }]
   ]);
   const events = new Map();
   const commandRows = new Map(commands.map((command) => [command.id, { ...command }]));
@@ -235,4 +235,18 @@ test('late result events are recorded without replacing a terminal command state
   assert.equal(ingested.duplicate, false);
   assert.equal(ingested.command.status, CommandStatus.EXPIRED);
   assert.equal(prisma.commandRows.get(commandId).status, CommandStatus.EXPIRED);
+});
+
+test('rejects event ingestion when device is PROVISIONING or DISABLED', async () => {
+  for (const status of [DeviceStatus.PROVISIONING, DeviceStatus.DISABLED]) {
+    const prisma = makeEventPrisma({ deviceStatus: status });
+    const service = createDeviceEventService(prisma, { now: () => fixedNow });
+
+    await assert.rejects(service.ingest(deviceId, stateEvent(`blocked-${status}`, 'ON')), {
+      name: 'ServiceError',
+      code: 'DEVICE_NOT_ACTIVE',
+      statusCode: 403
+    });
+    assert.equal(prisma.events.size, 0);
+  }
 });

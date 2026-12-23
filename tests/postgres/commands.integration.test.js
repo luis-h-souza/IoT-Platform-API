@@ -38,7 +38,7 @@ async function createDevice({ active = true } = {}) {
   context.track(context.ids.deviceIds, device.id);
 
   if (active) {
-    return deviceService.update(device.id, { status: 'ACTIVE' });
+    return prisma.device.update({ where: { id: device.id }, data: { status: 'ACTIVE' } });
   }
 
   return device;

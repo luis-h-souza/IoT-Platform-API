@@ -34,14 +34,35 @@ enum CommandStatus {
   EXPIRED
 }
 
+// Ciclo de vida de clientes de integração servidor-servidor (ex.: SGM).
+enum ServiceClientStatus {
+  ACTIVE
+  DISABLED
+}
+
+// Tipo de ator registrado na auditoria de segurança.
+enum SecurityActorType {
+  SERVICE_CLIENT
+  DEVICE
+  SYSTEM
+}
+
+// Resultado de eventos registrados na auditoria de segurança.
+enum SecurityAuditOutcome {
+  SUCCESS
+  DENIED
+  FAILED
+}
+
 model Store {
   id         String  @id @default(uuid()) @db.Uuid
   name       String
   externalId String? @unique
 
-  sectors   Sector[]
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  sectors       Sector[]
+  serviceGrants ServiceStoreGrant[]
+  createdAt     DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime            @updatedAt @db.Timestamptz(3)
 
   @@map("stores")
 }
@@ -83,8 +104,10 @@ model Device {
 
   lastSeenAt DateTime? @db.Timestamptz(3)
 
-  events   DeviceEvent[]
-  commands DeviceCommand[]
+  events      DeviceEvent[]
+  commands    DeviceCommand[]
+  credentials DeviceCredential[]
+  enrollments DeviceEnrollment[]
 
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
@@ -139,4 +162,107 @@ model DeviceCommand {
   @@index([deviceId, status, createdAt])
   @@index([status, expiresAt])
   @@map("device_commands")
+}
+
+model ServiceClient {
+  id       String              @id @default(uuid()) @db.Uuid
+  clientId String              @unique
+  name     String
+  status   ServiceClientStatus @default(ACTIVE)
+  scopes   String[]
+
+  credentials       ServiceCredential[]
+  storeGrants       ServiceStoreGrant[]
+  issuedEnrollments DeviceEnrollment[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@map("service_clients")
+}
+
+model ServiceCredential {
+  id              String    @id @default(uuid()) @db.Uuid
+  serviceClientId String    @db.Uuid
+  secretHash      String    @unique
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt       DateTime? @db.Timestamptz(3)
+  revokedAt       DateTime? @db.Timestamptz(3)
+  lastUsedAt      DateTime? @db.Timestamptz(3)
+
+  serviceClient ServiceClient @relation(fields: [serviceClientId], references: [id], onDelete: Restrict)
+
+  @@index([serviceClientId, revokedAt, expiresAt])
+  @@map("service_credentials")
+}
+
+model ServiceStoreGrant {
+  serviceClientId String   @db.Uuid
+  storeId         String   @db.Uuid
+  scopes          String[]
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+
+  serviceClient ServiceClient @relation(fields: [serviceClientId], references: [id], onDelete: Restrict)
+  store         Store         @relation(fields: [storeId], references: [id], onDelete: Restrict)
+
+  @@id([serviceClientId, storeId])
+  @@index([storeId])
+  @@map("service_store_grants")
+}
+
+model DeviceCredential {
+  id         String    @id @default(uuid()) @db.Uuid
+  deviceId   String    @db.Uuid
+  secretHash String    @unique
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt  DateTime? @db.Timestamptz(3)
+  revokedAt  DateTime? @db.Timestamptz(3)
+  lastUsedAt DateTime? @db.Timestamptz(3)
+
+  device     Device            @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  enrollment DeviceEnrollment?
+
+  @@index([deviceId, revokedAt, expiresAt])
+  @@map("device_credentials")
+}
+
+model DeviceEnrollment {
+  id                       String    @id @default(uuid()) @db.Uuid
+  deviceId                 String    @db.Uuid
+  tokenHash                String    @unique
+  expiresAt                DateTime  @db.Timestamptz(3)
+  consumedAt               DateTime? @db.Timestamptz(3)
+  consumedCredentialId     String?   @unique @db.Uuid
+  revokedAt                DateTime? @db.Timestamptz(3)
+  createdByServiceClientId String?   @db.Uuid
+  createdAt                DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt                DateTime  @updatedAt @db.Timestamptz(3)
+
+  device                 Device            @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  consumedCredential     DeviceCredential? @relation(fields: [consumedCredentialId], references: [id], onDelete: Restrict)
+  createdByServiceClient ServiceClient?    @relation(fields: [createdByServiceClientId], references: [id], onDelete: Restrict)
+
+  @@index([deviceId, expiresAt, revokedAt])
+  @@index([createdByServiceClientId])
+  @@map("device_enrollments")
+}
+
+model SecurityAuditEvent {
+  id           String               @id @default(uuid()) @db.Uuid
+  occurredAt   DateTime             @default(now()) @db.Timestamptz(3)
+  actorType    SecurityActorType
+  actorId      String
+  action       String
+  outcome      SecurityAuditOutcome
+  resourceType String?
+  resourceId   String?
+  reasonCode   String?
+  requestId    String?
+  metadata     Json?
+
+  @@index([occurredAt])
+  @@index([actorType, actorId, occurredAt])
+  @@index([resourceType, resourceId, occurredAt])
+  @@map("security_audit_events")
 }

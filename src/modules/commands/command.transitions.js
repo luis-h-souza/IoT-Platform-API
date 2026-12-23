@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { CommandStatus } from '../../generated/prisma/enums.ts';
+import { CommandStatus, DeviceStatus } from '../../generated/prisma/enums.ts';
 import { ServiceError } from '../../shared/errors/service-error.js';
 
 export async function expireDueCommands(transaction, deviceId) {
@@ -33,6 +33,23 @@ export async function transitionDeviceCommand(
   transaction,
   { commandId, deviceId, targetStatus, result, errorCode }
 ) {
+  const device = await transaction.device.findUnique({
+    where: { id: deviceId },
+    select: { id: true, status: true }
+  });
+
+  if (!device) {
+    throw new ServiceError('DEVICE_NOT_FOUND', 'Dispositivo não encontrado.', 404);
+  }
+
+  if (device.status !== DeviceStatus.ACTIVE) {
+    throw new ServiceError(
+      'DEVICE_NOT_ACTIVE',
+      'O dispositivo precisa estar ativo para atualizar comandos.',
+      403
+    );
+  }
+
   let command = await findCurrentCommand(transaction, commandId, deviceId);
 
   if (!command || command.deviceId !== deviceId) {

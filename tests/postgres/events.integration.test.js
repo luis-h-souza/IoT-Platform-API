@@ -36,7 +36,7 @@ async function createDevice() {
     sectorId: sector.id
   });
   context.track(context.ids.deviceIds, device.id);
-  return deviceService.update(device.id, { status: 'ACTIVE' });
+  return prisma.device.update({ where: { id: device.id }, data: { status: 'ACTIVE' } });
 }
 
 function stateEvent(eventId, state, occurredAt = new Date().toISOString()) {

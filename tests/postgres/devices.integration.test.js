@@ -61,13 +61,14 @@ test('Device real: cria, consulta, lista por setor, atualiza e muda de setor', a
   assert.equal((await deviceService.findById(device.id)).id, device.id);
   assert.ok((await deviceService.listBySector(firstSector.id)).some(({ id }) => id === device.id));
 
+  await assert.rejects(deviceService.update(device.id, { status: 'ACTIVE' }), { name: 'ZodError' });
+
   const updated = await deviceService.update(device.id, {
     name: 'Relé atualizado',
-    status: 'ACTIVE',
     sectorId: secondSector.id
   });
   assert.equal(updated.name, 'Relé atualizado');
-  assert.equal(updated.status, 'ACTIVE');
+  assert.equal(updated.status, 'PROVISIONING');
   assert.equal(updated.sectorId, secondSector.id);
   assert.ok((await deviceService.listBySector(secondSector.id)).some(({ id }) => id === device.id));
 });

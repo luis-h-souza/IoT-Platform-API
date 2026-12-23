@@ -61,7 +61,7 @@ test('creates, lists, reads, and updates a LIGHTING device', async () => {
   assert.equal(created.status, 'PROVISIONING');
   assert.deepEqual(await service.listBySector(sectorId), [created]);
   assert.equal((await service.findById(deviceId)).id, deviceId);
-  assert.equal((await service.update(deviceId, { status: 'ACTIVE' })).status, 'ACTIVE');
+  assert.equal((await service.update(deviceId, { name: 'Relé atualizado' })).name, 'Relé atualizado');
 });
 
 test('rejects a device associated with a sector that does not exist', async () => {
@@ -95,13 +95,13 @@ test('rejects updating a device to a sector that does not exist', async () => {
 test('reports a missing device during update', async () => {
   const prisma = makeDevicePrisma();
 
-  await assert.rejects(createDeviceService(prisma).update(deviceId, { status: 'ACTIVE' }), {
+  await assert.rejects(createDeviceService(prisma).update(deviceId, { name: 'Novo nome' }), {
     name: 'ServiceError',
     code: 'DEVICE_NOT_FOUND',
     statusCode: 404
   });
   assert.deepEqual(prisma.calls.operations, [
-    { model: 'device', method: 'update', args: { where: { id: deviceId }, data: { status: 'ACTIVE' } } }
+    { model: 'device', method: 'update', args: { where: { id: deviceId }, data: { name: 'Novo nome' } } }
   ]);
 });
 
@@ -177,6 +177,7 @@ test('rejects invalid data and status values', async () => {
     service.create({ deviceUid: 'esp32-001', name: 'Relé', function: 'THERMOSTAT', sectorId }),
     { name: 'ZodError' }
   );
+  await assert.rejects(service.update(deviceId, { status: 'ACTIVE' }), { name: 'ZodError' });
   await assert.rejects(service.update(deviceId, { status: 'UNKNOWN' }), { name: 'ZodError' });
   await assert.rejects(service.update(deviceId, {}), { name: 'ZodError' });
   await assert.rejects(service.update(deviceId, { deviceUid: 'replacement-uid' }), { name: 'ZodError' });
