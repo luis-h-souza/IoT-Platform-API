@@ -4,7 +4,7 @@ API independente para centralizar a comunicação entre dispositivos IoT (ESP32)
 
 O primeiro caso de uso será monitoramento e controle de iluminação por setor, com possibilidade de expansão para telemetria e automação de ativos.
 
-> **Status:** estrutura inicial do projeto. Ainda não há endpoints de produção nem integração com dispositivos reais.
+> **Status:** API v1 implementada (camadas de domínio, banco, segurança, enrollment e rotas `/v1/sgm` e `/v1/device`). Ainda pendente a integração efetiva no backend do SGM, testes em hardware ESP32 e configuração do store distribuído de rate limiting para produção na Vercel.
 
 ## Objetivos
 
@@ -129,20 +129,33 @@ Consulte [`.env.example`](.env.example). Nunca versione credenciais reais, token
 
 ## Desenvolvimento
 
-Os comandos de instalação, migração, execução e testes serão adicionados quando a aplicação e o schema inicial do Prisma forem implementados.
+```bash
+npm install
+npm run prisma:generate
+npm test
+```
+
+Para executar a suíte de integração contra o PostgreSQL local de testes (`docker-compose.test.yml`):
+
+```bash
+docker compose -f docker-compose.test.yml up -d
+NODE_ENV=test npx prisma migrate deploy
+NODE_ENV=test npm run test:integration:db
+```
 
 ## Roadmap
 
-- [ ] Estrutura inicial e documentação.
-- [ ] Configuração Node.js, Express e validação de ambiente.
-- [ ] Configuração Prisma e banco PostgreSQL Neon exclusivo.
-- [ ] Modelo inicial de setores e dispositivos.
-- [ ] Autenticação individual dos ESP32.
-- [ ] Heartbeat e ingestão de eventos.
-- [ ] Fila de comandos com entrega atômica e idempotência.
+- [x] Estrutura inicial e documentação.
+- [x] Configuração Node.js, Express e validação de ambiente.
+- [x] Configuração Prisma e banco PostgreSQL Neon exclusivo.
+- [x] Modelo inicial de lojas, setores e dispositivos.
+- [x] Autenticação individual dos ESP32 e enrollment idempotente.
+- [x] Heartbeat e ingestão de eventos.
+- [x] Fila de comandos com entrega atômica e idempotência.
+- [x] Endpoints HTTP `/v1/sgm` e `/v1/device` com autorização por loja e auditoria append-only.
+- [ ] Store distribuído de rate limiting para produção serverless (Vercel).
 - [ ] Firmware ESP32 para telemetria e controle em bancada.
-- [ ] Integração backend-backend com o SGM.
-- [ ] Testes, observabilidade e preparação para produção.
+- [ ] Integração backend-backend no SGM.
 
 ## Escopo de segurança e operação
 

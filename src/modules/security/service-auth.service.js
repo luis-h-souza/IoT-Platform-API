@@ -23,6 +23,7 @@ import {
   authenticateServiceSchema,
   authorizeDeviceAccessSchema,
   authorizeStoreAccessSchema,
+  listAuthorizedStoresSchema,
   revokeServiceCredentialSchema,
   revokeServiceStoreGrantSchema,
   rotateServiceCredentialSchema,
@@ -490,6 +491,48 @@ export function createServiceAuthService(
           );
 
           return { serviceClientId: client.id, storeId: data.storeId, revoked: true };
+        },
+        { isolationLevel: 'ReadCommitted' }
+      );
+    },
+
+    async listAuthorizedStores(input) {
+      const data = listAuthorizedStoresSchema.parse(input);
+
+      return prisma.$transaction(
+        async (transaction) => {
+          const currentNow = await getDbNow(transaction);
+          const client = await lockServiceClient(transaction, data.serviceClientId, 'SHARE');
+
+          if (!client || client.status !== ServiceClientStatus.ACTIVE) {
+            throw new ServiceError('SERVICE_SCOPE_DENIED', 'Cliente de serviço não autorizado.', 403);
+          }
+
+          if (data.serviceCredentialId) {
+            const credential = await lockServiceCredential(transaction, data.serviceCredentialId, 'SHARE');
+            if (
+              !credential ||
+              credential.serviceClientId !== client.id ||
+              credential.revokedAt !== null ||
+              isCredentialExpired(credential, currentNow)
+            ) {
+              throw new ServiceError('SERVICE_AUTH_INVALID', 'Credencial de serviço inválida ou revogada.', 401);
+            }
+          }
+
+          const grants = await transaction.serviceStoreGrant.findMany({
+            where: { serviceClientId: client.id },
+            include: { store: true },
+            orderBy: [{ store: { name: 'asc' } }, { storeId: 'asc' }]
+          });
+
+          return grants
+            .map((grant) => ({
+              store: grant.store,
+              effectiveScopes: intersectScopes(client.scopes, grant.scopes)
+            }))
+            .filter(({ effectiveScopes }) => hasAllScopes(effectiveScopes, data.requiredScopes))
+            .map(({ store }) => store);
         },
         { isolationLevel: 'ReadCommitted' }
       );

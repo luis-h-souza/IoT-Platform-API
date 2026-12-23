@@ -124,6 +124,18 @@ export function createSectorService(prisma) {
       return sector;
     },
 
+    async findByIdInStore(id, storeId) {
+      const validId = sectorIdSchema.parse(id);
+      const validStoreId = sectorIdSchema.parse(storeId);
+      const sector = await prisma.sector.findUnique({ where: { id: validId } });
+
+      if (!sector || sector.storeId !== validStoreId) {
+        throw new ServiceError('SECTOR_NOT_FOUND', 'Setor não encontrado nesta loja.', 404);
+      }
+
+      return sector;
+    },
+
     async update(id, input) {
       const validId = sectorIdSchema.parse(id);
       const data = updateSectorSchema.parse(input);

@@ -76,3 +76,12 @@ export const revokeServiceStoreGrantSchema = z
     requestId: z.string().trim().min(1).max(128).optional()
   })
   .strict();
+
+export const listAuthorizedStoresSchema = z
+  .object({
+    serviceClientId: serviceUuidSchema,
+    serviceCredentialId: serviceUuidSchema.optional(),
+    requiredScopes: z.array(sgmScopeSchema).min(1),
+    requestId: z.string().trim().min(1).max(128).optional()
+  })
+  .strict();

@@ -30,9 +30,15 @@ Manter estados distintos para solicitação, entrega, confirmação de recebimen
 - Cada dispositivo só pode consultar comandos e enviar eventos em seu próprio escopo.
 - Todas as rotas validam payloads e limites de tamanho.
 
-## Autenticação e autorização — proposta arquitetural consolidada
+## Autenticação e autorização — estado da implementação
 
-Esta seção registra a proposta consolidada para o MVP; as decisões explicitamente pendentes continuam aguardando aprovação. **Ainda não está implementada**: o Express expõe somente `GET /health`, e os modelos abaixo exigirão aprovação e migrations antes de serem adicionados ao Prisma.
+Esta seção registra a arquitetura consolidada do MVP e seu estado atual de implementação:
+
+- Os modelos `ServiceClient`, `ServiceCredential`, `ServiceStoreGrant`, `DeviceCredential`, `DeviceEnrollment` e `SecurityAuditEvent` foram adicionados ao [schema.prisma](file:///c:/Users/luish/Documents/PROJETOS/IoT-Platform-API/prisma/schema.prisma) e à migration `20261223194847_add_auth_enrollment_audit`.
+- A imutabilidade de `security_audit_events` é garantida no PostgreSQL por triggers (`BEFORE UPDATE OR DELETE` e `BEFORE TRUNCATE`) aplicadas na migration.
+- O prazo padrão de enrollment é configurado via `DEVICE_ENROLLMENT_TTL_HOURS` (padrão `24`).
+- O vínculo `Store.externalId` ↔ SGM é padronizado para utilizar o `Loja.id` (UUID imutável do SGM).
+- O middleware de rate limiting usa uma interface de store plugável (store em memória para dev/testes; store compartilhado e atômico deve ser injetado antes do deploy serverless em produção).
 
 ### Identidades e credenciais
 
@@ -144,18 +150,27 @@ Operações críticas mantêm locks compartilhados nos registros que autorizam a
 
 A emissão de enrollment exige autenticação válida do SGM, scope efetivo de provisionamento e grant para a loja do dispositivo. A loja é determinada pelo relacionamento persistido `Device → Sector → Store`, e a emissão só é permitida quando o dispositivo está em `PROVISIONING`. A criação do enrollment e o registro obrigatório de auditoria ocorrem na mesma transação. Essa operação segue a ordem global de locks acima e é distinta do consumo do enrollment pelo ESP32, descrito em `Enrollment idempotente`.
 
-### Endpoints planejados — não implementados
+### Endpoints implementados (`/v1`)
 
-Administração inicial de integrações permanece operacional e fora da API. Endpoints de negócio futuros:
+Administração inicial de integrações (`ServiceClient` e emissão da primeira `ServiceCredential`) permanece operacional e fora da API. Endpoints de negócio expostos:
 
-**SGM:**
+**SGM (`Authorization: Basic` ou `X-Client-Id` / `X-Client-Secret`):**
 
+- `GET /v1/sgm/stores`
+- `GET /v1/sgm/stores/:storeId`
+- `GET /v1/sgm/stores/:storeId/sectors`
+- `GET /v1/sgm/stores/:storeId/sectors/:sectorId/devices`
+- `POST /v1/sgm/stores/:storeId/devices`
+- `GET /v1/sgm/devices/:deviceId`
 - `POST /v1/sgm/devices/:deviceId/enrollments`
 - `POST /v1/sgm/devices/:deviceId/activate`
 - `POST /v1/sgm/devices/:deviceId/disable`
 - `POST /v1/sgm/devices/:deviceId/credentials/:credentialId/revoke`
+- `POST /v1/sgm/devices/:deviceId/commands`
+- `GET /v1/sgm/devices/:deviceId/commands/:commandId`
+- `GET /v1/sgm/devices/:deviceId/events`
 
-**ESP32:**
+**ESP32 (`POST /v1/device/enroll` com token de enrollment; demais rotas com `Authorization: Bearer <deviceSecret>`):**
 
 - `POST /v1/device/enroll`
 - `POST /v1/device/me/commands/poll`
@@ -163,29 +178,18 @@ Administração inicial de integrações permanece operacional e fora da API. En
 - `POST /v1/device/me/commands/:commandId/result`
 - `POST /v1/device/me/events`
 
-As rotas operacionais devem derivar a identidade do ESP32 da credencial autenticada. Não adicionar endpoint público de cadastro de dispositivos nem endpoint administrativo genérico que contorne ativação, desativação ou revogação.
+As rotas operacionais derivam a identidade do ESP32 exclusivamente da credencial autenticada. Não há endpoint público de cadastro de dispositivos nem endpoint genérico que contorne ativação, desativação ou revogação.
 
-### Decisões ainda pendentes
+### Decisões resolvidas e pendência de implantação
 
-- Separação dos usuários PostgreSQL de runtime e migrations; se inviável, avaliar trigger append-only.
-- Mecanismo e limites concretos de rate limiting compartilhado, definidos na implantação.
-- Detalhes operacionais para registrar tentativas negadas/suspeitas e controlar sua retenção/volume.
-- Nome da variável ou parâmetro centralizado que controla o prazo do enrollment; o padrão aprovado é 24 horas.
+- **Append-only de `security_audit_events`:** resolvido com triggers SQL no PostgreSQL bloqueando `UPDATE`, `DELETE` e `TRUNCATE`.
+- **Prazo de enrollment:** resolvido com `DEVICE_ENROLLMENT_TTL_HOURS` (padrão `24`).
+- **Logs de tentativas negadas/suspeitas:** log JSON estruturado e sanitizado em `stdout` controlado por `LOG_LEVEL`, sem gravar em `security_audit_events`.
+- **Store compartilhado de rate limiting:** pendente apenas a escolha do provedor compartilhado/atômico (ex.: Redis/Upstash) antes do deploy serverless na Vercel; o middleware já aceita injeção de store via `createApp({ rateLimitStore })`.
 
-Não presumir valores para esses itens nem implementá-los sem decisão. A arquitetura serverless não usa estado de autenticação em memória como fonte de verdade e não introduz subscriber MQTT persistente.
+## Estado dos serviços e proteção das rotas
 
-## Estado dos serviços de cadastro
-
-Os serviços internos de `Store`, `Sector` e `Device`, com validação Zod, não são montados no Express. A API ainda não possui autenticação e autorização adequadas; por isso, nenhum endpoint de gerenciamento é exposto.
-
-Antes de publicar esses endpoints, implementar e revisar:
-
-- autenticação servidor-servidor para operações administrativas chamadas pelo backend do SGM;
-- credenciais individuais, armazenadas como hash e revogáveis, para operações autenticadas pelos dispositivos;
-- autorização que limite o acesso do usuário de serviço à loja e o acesso de cada dispositivo ao próprio escopo;
-- middleware de autenticação/autorização antes dos handlers, validação HTTP dos schemas e tradução segura de erros de domínio para respostas HTTP.
-
-Os serviços de domínio devem continuar sem responsabilidade HTTP. As rotas e controllers só devem ser adicionados e montados quando essas proteções estiverem implementadas.
+Os serviços internos de domínio (`Store`, `Sector`, `Device`, `DeviceEvent`, `DeviceCommand`, `ServiceAuth`, `DeviceAuth`, `DeviceEnrollment`, `DeviceLifecycle` e `SecurityAudit`) permanecem isolados de objetos HTTP e cobertos por testes unitários e de integração PostgreSQL. As rotas `/v1/sgm/...` e `/v1/device/...` exigem autenticação e autorização explícitas antes dos controllers, e erros de domínio/validação são traduzidos de forma segura em [error-handler.js](file:///c:/Users/luish/Documents/PROJETOS/IoT-Platform-API/src/middlewares/error-handler.js).
 
 ## Consistência e confiabilidade
 
