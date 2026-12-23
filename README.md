@@ -4,7 +4,7 @@ API independente para centralizar a comunicação entre dispositivos IoT (ESP32)
 
 O primeiro caso de uso será monitoramento e controle de iluminação por setor, com possibilidade de expansão para telemetria e automação de ativos.
 
-> **Status:** API v1 implementada (camadas de domínio, banco, segurança, enrollment e rotas `/v1/sgm` e `/v1/device`). Ainda pendente a integração efetiva no backend do SGM, testes em hardware ESP32 e configuração do store distribuído de rate limiting para produção na Vercel.
+> **Status:** API v1 implementada e preparada para deploy serverless na Vercel (domínio, banco, segurança, enrollment, rotas `/v1/sgm` e `/v1/device`, rate limiting distribuído via Upstash Redis REST e `vercel.json`). Ainda pendentes o provisionamento das variáveis na Vercel, integração no backend do SGM e testes em hardware ESP32.
 
 ## Objetivos
 
@@ -127,6 +127,11 @@ Cada módulo de domínio poderá conter suas próprias rotas, controller, servic
 
 Consulte [`.env.example`](.env.example). Nunca versione credenciais reais, tokens ou strings de conexão.
 
+## Guias e documentação
+
+- Arquitetura e decisões técnicas: [`docs/architecture.md`](docs/architecture.md)
+- Guia de testes no Postman / Insomnia: [`docs/api-testing-guide.md`](docs/api-testing-guide.md)
+
 ## Desenvolvimento
 
 ```bash
@@ -153,7 +158,7 @@ NODE_ENV=test npm run test:integration:db
 - [x] Heartbeat e ingestão de eventos.
 - [x] Fila de comandos com entrega atômica e idempotência.
 - [x] Endpoints HTTP `/v1/sgm` e `/v1/device` com autorização por loja e auditoria append-only.
-- [ ] Store distribuído de rate limiting para produção serverless (Vercel).
+- [x] Store distribuído de rate limiting (Upstash Redis REST) e configuração Vercel (`vercel.json` + `api/index.js`).
 - [ ] Firmware ESP32 para telemetria e controle em bancada.
 - [ ] Integração backend-backend no SGM.
 

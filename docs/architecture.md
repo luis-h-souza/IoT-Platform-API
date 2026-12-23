@@ -38,7 +38,8 @@ Esta seção registra a arquitetura consolidada do MVP e seu estado atual de imp
 - A imutabilidade de `security_audit_events` é garantida no PostgreSQL por triggers (`BEFORE UPDATE OR DELETE` e `BEFORE TRUNCATE`) aplicadas na migration.
 - O prazo padrão de enrollment é configurado via `DEVICE_ENROLLMENT_TTL_HOURS` (padrão `24`).
 - O vínculo `Store.externalId` ↔ SGM é padronizado para utilizar o `Loja.id` (UUID imutável do SGM).
-- O middleware de rate limiting usa uma interface de store plugável (store em memória para dev/testes; store compartilhado e atômico deve ser injetado antes do deploy serverless em produção).
+- O middleware de rate limiting usa **Upstash Redis REST** (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`, via `fetch` nativo + script Lua atômico) com falha rápida (`fail-fast`) na inicialização em `NODE_ENV=production` caso não configurado; em `development` e `test` utiliza store em memória quando essas variáveis não estão definidas.
+- O deploy serverless na Vercel é roteado via [vercel.json](file:///c:/Users/luish/Documents/PROJETOS/IoT-Platform-API/vercel.json) para [api/index.js](file:///c:/Users/luish/Documents/PROJETOS/IoT-Platform-API/api/index.js), com `postinstall` executando `prisma generate`.
 
 ### Identidades e credenciais
 
@@ -123,15 +124,15 @@ Não exigir uma escrita na tabela de auditoria para cada autenticação bem-suce
 - Auditoria obrigatória e operação crítica são gravadas na mesma transação (Fail-Closed). Falha ao gravar auditoria reverte a operação.
 - A possibilidade de separar os usuários na Neon e no PostgreSQL local permanece pendente.
 
-### Rate limiting — política aprovada, mecanismo pendente
+### Rate limiting — política e implementação
 
-O rate limiting deve usar chaves que identificam a origem sem expor segredos:
+O rate limiting usa chaves que identificam a origem sem expor segredos:
 
 - Enrollment: por endereço IP.
 - ESP32: por identificador público da credencial.
 - SGM: por identificador público da credencial.
 
-O segredo nunca é chave de rate limiting. Limites devem ser configuráveis por rota ou categoria de operação. Como a API será executada em ambiente serverless, o limitador não pode depender de memória local: requer armazenamento compartilhado e operações atômicas. A tecnologia e os limites concretos serão definidos na etapa de implantação; Redis/KV não são escolhidos nesta especificação.
+O segredo nunca é chave de rate limiting. Limites são configuráveis por categoria de operação. Em produção serverless (Vercel), o armazenamento compartilhado e atômico usa **Upstash Redis REST** via `fetch` nativo e script Lua `EVAL` (`INCR` + `PEXPIRE` + `PTTL`), exigido em `NODE_ENV=production` com falha rápida na inicialização (`fail-fast`) caso `UPSTASH_REDIS_REST_URL` ou `UPSTASH_REDIS_REST_TOKEN` estejam ausentes.
 
 ### Concorrência e ordem de locks proposta
 
@@ -186,7 +187,7 @@ As rotas operacionais derivam a identidade do ESP32 exclusivamente da credencial
 - **Append-only de `security_audit_events`:** resolvido com triggers SQL no PostgreSQL bloqueando `UPDATE`, `DELETE` e `TRUNCATE`.
 - **Prazo de enrollment:** resolvido com `DEVICE_ENROLLMENT_TTL_HOURS` (padrão `24`).
 - **Logs de tentativas negadas/suspeitas:** log JSON estruturado e sanitizado em `stdout` controlado por `LOG_LEVEL`, sem gravar em `security_audit_events`.
-- **Store compartilhado de rate limiting:** pendente apenas a escolha do provedor compartilhado/atômico (ex.: Redis/Upstash) antes do deploy serverless na Vercel; o middleware já aceita injeção de store via `createApp({ rateLimitStore })`.
+- **Store compartilhado de rate limiting:** resolvido com Upstash Redis REST (Lua atômico via `fetch` nativo) e exigência fail-fast em `NODE_ENV=production`.
 
 ## Estado dos serviços e proteção das rotas
 

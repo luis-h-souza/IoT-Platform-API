@@ -1,7 +1,8 @@
 import express from 'express';
+import { env as defaultEnv } from './config/env.js';
 import { createDeviceAuthMiddleware } from './middlewares/device-auth.middleware.js';
 import { errorHandler, notFoundHandler } from './middlewares/error-handler.js';
-import { createRateLimiter } from './middlewares/rate-limit.js';
+import { createRateLimiter, resolveRateLimitStore } from './middlewares/rate-limit.js';
 import { requestIdMiddleware } from './middlewares/request-id.js';
 import { createServiceAuthMiddlewares } from './middlewares/service-auth.middleware.js';
 import { createDeviceCommandService } from './modules/commands/command.service.js';
@@ -115,7 +116,8 @@ function buildV1Router(prisma, { rateLimitStore, rateLimits = {} } = {}) {
   return v1Router;
 }
 
-export function createApp({ prisma, rateLimitStore, rateLimits } = {}) {
+export function createApp({ prisma, rateLimitStore, rateLimits, env = defaultEnv } = {}) {
+  const resolvedRateLimitStore = resolveRateLimitStore({ env, rateLimitStore });
   const app = express();
 
   app.disable('x-powered-by');
@@ -142,14 +144,14 @@ export function createApp({ prisma, rateLimitStore, rateLimits } = {}) {
   });
 
   if (prisma) {
-    app.use('/v1', buildV1Router(prisma, { rateLimitStore, rateLimits }));
+    app.use('/v1', buildV1Router(prisma, { rateLimitStore: resolvedRateLimitStore, rateLimits }));
   } else {
     let cachedRouterPromise = null;
     app.use('/v1', async (req, res, next) => {
       try {
         if (!cachedRouterPromise) {
           cachedRouterPromise = import('./db/prisma.js').then(({ prisma: defaultPrisma }) =>
-            buildV1Router(defaultPrisma, { rateLimitStore, rateLimits })
+            buildV1Router(defaultPrisma, { rateLimitStore: resolvedRateLimitStore, rateLimits })
           );
         }
         const v1Router = await cachedRouterPromise;

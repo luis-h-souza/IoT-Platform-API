@@ -130,3 +130,35 @@ test('validates DEVICE_ENROLLMENT_TTL_HOURS bounds and rejects invalid values wi
     });
   }
 });
+
+test('validates Upstash Redis REST pairing and HTTPS requirement in production without echoing secrets', () => {
+  const secretToken = 'upstash-secret-token-value';
+
+  assert.throws(() => parseEnv({ UPSTASH_REDIS_REST_URL: 'https://example.upstash.io' }), /UPSTASH_REDIS_REST_TOKEN/);
+  assert.throws(
+    () => parseEnv({ UPSTASH_REDIS_REST_TOKEN: secretToken }),
+    (error) => {
+      assert.match(error.message, /UPSTASH_REDIS_REST_URL/);
+      assert.equal(error.message.includes(secretToken), false);
+      return true;
+    }
+  );
+
+  assert.throws(
+    () =>
+      parseEnv({
+        NODE_ENV: 'production',
+        UPSTASH_REDIS_REST_URL: 'http://insecure.upstash.io',
+        UPSTASH_REDIS_REST_TOKEN: secretToken
+      }),
+    /UPSTASH_REDIS_REST_URL/
+  );
+
+  const valid = parseEnv({
+    NODE_ENV: 'production',
+    UPSTASH_REDIS_REST_URL: 'https://valid.upstash.io',
+    UPSTASH_REDIS_REST_TOKEN: secretToken
+  });
+  assert.equal(valid.UPSTASH_REDIS_REST_URL, 'https://valid.upstash.io');
+  assert.equal(valid.UPSTASH_REDIS_REST_TOKEN, secretToken);
+});

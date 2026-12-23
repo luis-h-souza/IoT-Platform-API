@@ -71,6 +71,15 @@ function isLocalTestDatabaseUrl(value) {
   }
 }
 
+function isUpstashRestUrl(value) {
+  try {
+    const url = new URL(value);
+    return ['https:', 'http:'].includes(url.protocol) && Boolean(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: portSchema,
@@ -89,6 +98,16 @@ const envSchema = z.object({
         'deve apontar exclusivamente para o PostgreSQL local de testes.'
       )
       .optional()
+  ),
+
+  UPSTASH_REDIS_REST_URL: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.string().url().refine(isUpstashRestUrl).optional()
+  ),
+
+  UPSTASH_REDIS_REST_TOKEN: z.preprocess(
+    (value) => (value === '' ? undefined : value?.trim()),
+    z.string().min(1).optional()
   )
 }).superRefine((data, ctx) => {
   if (data.NODE_ENV === 'test' && !data.TEST_DATABASE_URL) {
@@ -96,6 +115,34 @@ const envSchema = z.object({
       code: 'custom',
       path: ['TEST_DATABASE_URL'],
       message: 'é obrigatória em ambiente de testes.'
+    });
+  }
+
+  if (data.UPSTASH_REDIS_REST_URL && !data.UPSTASH_REDIS_REST_TOKEN) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['UPSTASH_REDIS_REST_TOKEN'],
+      message: 'é obrigatório quando UPSTASH_REDIS_REST_URL está configurada.'
+    });
+  }
+
+  if (!data.UPSTASH_REDIS_REST_URL && data.UPSTASH_REDIS_REST_TOKEN) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['UPSTASH_REDIS_REST_URL'],
+      message: 'é obrigatória quando UPSTASH_REDIS_REST_TOKEN está configurado.'
+    });
+  }
+
+  if (
+    data.NODE_ENV === 'production' &&
+    data.UPSTASH_REDIS_REST_URL &&
+    new URL(data.UPSTASH_REDIS_REST_URL).protocol !== 'https:'
+  ) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['UPSTASH_REDIS_REST_URL'],
+      message: 'deve usar HTTPS em produção.'
     });
   }
 });
@@ -107,7 +154,9 @@ const fieldProblems = {
   DEVICE_ENROLLMENT_TTL_HOURS: 'deve ser um inteiro entre 1 e 720 e não pode estar vazio.',
   DATABASE_URL: 'deve ser uma URL PostgreSQL da Neon com hostname pooled (-pooler).',
   DIRECT_URL: 'deve ser uma URL PostgreSQL da Neon sem o sufixo -pooler.',
-  TEST_DATABASE_URL: 'deve apontar para o PostgreSQL local autorizado e só pode ser usada em test.'
+  TEST_DATABASE_URL: 'deve apontar para o PostgreSQL local autorizado e só pode ser usada em test.',
+  UPSTASH_REDIS_REST_URL: 'deve ser uma URL HTTP/HTTPS válida (HTTPS obrigatório em production) e exige UPSTASH_REDIS_REST_TOKEN.',
+  UPSTASH_REDIS_REST_TOKEN: 'deve ser informado quando UPSTASH_REDIS_REST_URL estiver configurada.'
 };
 
 export function parseEnv(source = process.env) {
