@@ -50,6 +50,24 @@ export function createSgmController({
       return res.status(200).json({ sectors });
     },
 
+    async createSector(req, res) {
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+      if (body.storeId !== undefined && body.storeId !== req.params.storeId) {
+        throw new ServiceError(
+          'STORE_ID_MISMATCH',
+          'O storeId do corpo deve coincidir com o identificador da rota.',
+          400
+        );
+      }
+
+      const sector = await sectorService.create({
+        ...body,
+        storeId: req.params.storeId
+      });
+
+      return res.status(201).json({ sector });
+    },
+
     async listDevicesBySector(req, res) {
       await sectorService.findByIdInStore(req.params.sectorId, req.params.storeId);
       const devices = await deviceService.listBySector(req.params.sectorId);

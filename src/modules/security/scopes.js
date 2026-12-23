@@ -3,6 +3,7 @@ import { z } from 'zod';
 export const SGM_SCOPES = Object.freeze({
   STORES_READ: 'stores:read',
   SECTORS_READ: 'sectors:read',
+  SECTORS_CREATE: 'sectors:create',
   DEVICES_READ: 'devices:read',
   DEVICES_CREATE: 'devices:create',
   DEVICES_PROVISION: 'devices:provision',

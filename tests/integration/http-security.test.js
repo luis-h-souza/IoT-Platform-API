@@ -188,6 +188,19 @@ test('HTTP security: enforces auth, propagates request IDs, and translates ZodEr
     assert.equal(mismatchCmd.status, 400);
     assert.equal((await mismatchCmd.json()).error.code, 'DEVICE_ID_MISMATCH');
 
+    // Criação de setor sem scope sectors:create é negada com 403
+    const deniedSectorCreate = await fetch(`${baseUrl}/v1/sgm/stores/${storeUuid}/sectors`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-client-id': 'sgm-http',
+        'x-client-secret': prisma.sgmSecret
+      },
+      body: JSON.stringify({ name: 'Setor sem permissão' })
+    });
+    assert.equal(deniedSectorCreate.status, 403);
+    assert.equal((await deniedSectorCreate.json()).error.code, 'SERVICE_SCOPE_DENIED');
+
     // Enrollment com ZodError não vaza segredo no body
     const secretSentinel = 'short-secret-sentinel';
     const badEnroll = await fetch(`${baseUrl}/v1/device/enroll`, {

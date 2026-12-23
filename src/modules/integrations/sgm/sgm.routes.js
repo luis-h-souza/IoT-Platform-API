@@ -19,6 +19,11 @@ export function createSgmRouter({
     requireStoreScope(SGM_SCOPES.SECTORS_READ),
     controller.listSectors
   );
+  router.post(
+    '/stores/:storeId/sectors',
+    requireStoreScope(SGM_SCOPES.SECTORS_CREATE),
+    controller.createSector
+  );
   router.get(
     '/stores/:storeId/sectors/:sectorId/devices',
     requireStoreScope(SGM_SCOPES.DEVICES_READ),

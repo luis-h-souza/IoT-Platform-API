@@ -68,7 +68,7 @@ Exemplos:
 - Mesmo com `commands:create` global, a ausência de grant para a Loja B nega comandos destinados a dispositivos dessa loja.
 - Se a URL indicar Loja A, mas o dispositivo pertencer à Loja B, a autorização é avaliada contra a Loja B e negada sem grant correspondente.
 
-Scopes planejados incluem `stores:read`, `sectors:read`, `devices:read`, `devices:create`, `devices:provision`, `devices:activate`, `devices:disable`, `commands:create`, `commands:read`, `events:read` e `credentials:revoke`. Os nomes e a granularidade finais ainda dependem da matriz de endpoints aprovada. Não usar wildcard no MVP.
+Scopes planejados incluem `stores:read`, `sectors:read`, `sectors:create`, `devices:read`, `devices:create`, `devices:provision`, `devices:activate`, `devices:disable`, `commands:create`, `commands:read`, `events:read` e `credentials:revoke`. Os nomes e a granularidade finais ainda dependem da matriz de endpoints aprovada. Não usar wildcard no MVP.
 
 ### Estados operacionais e credenciais ESP32
 
@@ -159,6 +159,7 @@ Administração inicial de integrações (`ServiceClient` e emissão da primeira
 - `GET /v1/sgm/stores`
 - `GET /v1/sgm/stores/:storeId`
 - `GET /v1/sgm/stores/:storeId/sectors`
+- `POST /v1/sgm/stores/:storeId/sectors`
 - `GET /v1/sgm/stores/:storeId/sectors/:sectorId/devices`
 - `POST /v1/sgm/stores/:storeId/devices`
 - `GET /v1/sgm/devices/:deviceId`

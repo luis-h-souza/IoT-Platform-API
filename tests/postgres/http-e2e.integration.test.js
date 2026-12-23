@@ -75,6 +75,7 @@ test('HTTP + PostgreSQL E2E: fluxo completo SGM <-> ESP32 com isolamento por loj
       scopes: [
         SGM_SCOPES.STORES_READ,
         SGM_SCOPES.SECTORS_READ,
+        SGM_SCOPES.SECTORS_CREATE,
         SGM_SCOPES.DEVICES_READ,
         SGM_SCOPES.DEVICES_CREATE,
         SGM_SCOPES.DEVICES_PROVISION,
@@ -103,6 +104,7 @@ test('HTTP + PostgreSQL E2E: fluxo completo SGM <-> ESP32 com isolamento por loj
     scopes: [
       SGM_SCOPES.STORES_READ,
       SGM_SCOPES.SECTORS_READ,
+      SGM_SCOPES.SECTORS_CREATE,
       SGM_SCOPES.DEVICES_READ,
       SGM_SCOPES.DEVICES_CREATE,
       SGM_SCOPES.DEVICES_PROVISION,
@@ -154,7 +156,45 @@ test('HTTP + PostgreSQL E2E: fluxo completo SGM <-> ESP32 com isolamento por loj
     });
     assert.equal(crossStoreCreate.status, 404);
 
-    // 3. SGM cria dispositivo na Loja A e emite enrollment
+    // 3. SGM cria setor/subsetor via HTTP na Loja A, valida storeId mismatch e cross-store parentId
+    const mismatchSectorRes = await fetch(`${baseUrl}/v1/sgm/stores/${storeA.id}/sectors`, {
+      method: 'POST',
+      headers: sgmHeaders,
+      body: JSON.stringify({ storeId: storeB.id, name: 'Mismatch' })
+    });
+    assert.equal(mismatchSectorRes.status, 400);
+    assert.equal((await mismatchSectorRes.json()).error.code, 'STORE_ID_MISMATCH');
+
+    const crossParentRes = await fetch(`${baseUrl}/v1/sgm/stores/${storeA.id}/sectors`, {
+      method: 'POST',
+      headers: sgmHeaders,
+      body: JSON.stringify({ name: 'Cross Parent', parentId: sectorB.id })
+    });
+    assert.equal(crossParentRes.status, 409);
+    assert.equal((await crossParentRes.json()).error.code, 'PARENT_SECTOR_STORE_MISMATCH');
+
+    const createSubsectorRes = await fetch(`${baseUrl}/v1/sgm/stores/${storeA.id}/sectors`, {
+      method: 'POST',
+      headers: sgmHeaders,
+      body: JSON.stringify({
+        name: 'Iluminação Salão A',
+        parentId: sectorA.id,
+        description: 'Circuito principal'
+      })
+    });
+    assert.equal(createSubsectorRes.status, 201);
+    const { sector: subsectorA } = await createSubsectorRes.json();
+    context.track(context.ids.sectorIds, subsectorA.id);
+    assert.equal(subsectorA.parentId, sectorA.id);
+    assert.equal(subsectorA.storeId, storeA.id);
+
+    const listSectorsRes = await fetch(`${baseUrl}/v1/sgm/stores/${storeA.id}/sectors`, {
+      headers: sgmHeaders
+    });
+    assert.equal(listSectorsRes.status, 200);
+    assert.ok((await listSectorsRes.json()).sectors.some((item) => item.id === subsectorA.id));
+
+    // SGM cria dispositivo na Loja A (no subsetor criado via HTTP) e emite enrollment
     const createDeviceRes = await fetch(`${baseUrl}/v1/sgm/stores/${storeA.id}/devices`, {
       method: 'POST',
       headers: sgmHeaders,
@@ -162,7 +202,7 @@ test('HTTP + PostgreSQL E2E: fluxo completo SGM <-> ESP32 com isolamento por loj
         deviceUid: uniqueValue('esp-e2e', randomUUID()),
         name: 'Iluminação Salão A',
         function: 'LIGHTING',
-        sectorId: sectorA.id
+        sectorId: subsectorA.id
       })
     });
     assert.equal(createDeviceRes.status, 201);
