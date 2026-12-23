@@ -13,7 +13,8 @@
     "test": "node --test \"tests/unit/**/*.test.js\" \"tests/integration/**/*.test.js\"",
     "test:integration:db": "node --test --test-concurrency=1 \"tests/postgres/**/*.integration.test.js\"",
     "test:db": "node scripts/check-db-connection.js",
-    "prisma:generate": "prisma generate"
+    "prisma:generate": "prisma generate",
+    "bootstrap:sgm": "node scripts/bootstrap-sgm-client.js"
   },
   "dependencies": {
     "@prisma/adapter-neon": "7.10.1",
