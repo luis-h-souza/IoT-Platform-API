@@ -1,12 +1,15 @@
-import 'dotenv/config';
-import { pathToFileURL } from 'node:url';
-import { parseArgs } from 'node:util';
-import { createServiceClientBootstrapService } from '../src/modules/security/service-client-bootstrap.service.js';
+import "dotenv/config";
+import { pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
+import { createServiceClientBootstrapService } from "../src/modules/security/service-client-bootstrap.service.js";
 
 function sanitizeErrorText(value) {
   return String(value)
-    .replace(/postgres(?:ql)?:\/\/[^\s"'`<>]+/gi, '[URL PostgreSQL removida]')
-    .replace(/(password|passwd|pwd|secret|token)\s*[=:]\s*[^,\s;]+/gi, '$1=[removido]');
+    .replace(/postgres(?:ql)?:\/\/[^\s"'`<>]+/gi, "[URL PostgreSQL removida]")
+    .replace(
+      /(password|passwd|pwd|secret|token)\s*[=:]\s*[^,\s;]+/gi,
+      "$1=[removido]",
+    );
 }
 
 function parseScopesCsv(raw) {
@@ -15,13 +18,13 @@ function parseScopesCsv(raw) {
   }
 
   return raw
-    .split(',')
+    .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
 }
 
 function parseExternalStoreSpec(spec) {
-  const separatorIndex = spec.indexOf(':');
+  const separatorIndex = spec.indexOf(":");
   if (separatorIndex === -1) {
     return { externalId: spec.trim() };
   }
@@ -38,31 +41,31 @@ export function parseBootstrapCliArgs(argv) {
     strict: true,
     allowPositionals: false,
     options: {
-      'client-id': { type: 'string' },
-      name: { type: 'string' },
-      scopes: { type: 'string' },
-      'store-scopes': { type: 'string' },
-      'store-id': { type: 'string', multiple: true },
-      'store-external': { type: 'string', multiple: true },
-      'issue-credential': { type: 'boolean' },
-      'no-issue-credential': { type: 'boolean' },
-      'actor-id': { type: 'string' },
-      json: { type: 'boolean', default: false },
-      help: { type: 'boolean', short: 'h', default: false }
-    }
+      "client-id": { type: "string" },
+      name: { type: "string" },
+      scopes: { type: "string" },
+      "store-scopes": { type: "string" },
+      "store-id": { type: "string", multiple: true },
+      "store-external": { type: "string", multiple: true },
+      "issue-credential": { type: "boolean" },
+      "no-issue-credential": { type: "boolean" },
+      "actor-id": { type: "string" },
+      json: { type: "boolean", default: false },
+      help: { type: "boolean", short: "h", default: false },
+    },
   });
 
   if (values.help) {
     return { help: true };
   }
 
-  if (values['issue-credential'] && values['no-issue-credential']) {
-    throw new Error('Use apenas --issue-credential ou --no-issue-credential.');
+  if (values["issue-credential"] && values["no-issue-credential"]) {
+    throw new Error("Use apenas --issue-credential ou --no-issue-credential.");
   }
 
-  const issueCredential = values['issue-credential']
+  const issueCredential = values["issue-credential"]
     ? true
-    : values['no-issue-credential']
+    : values["no-issue-credential"]
       ? false
       : undefined;
 
@@ -70,19 +73,25 @@ export function parseBootstrapCliArgs(argv) {
     help: false,
     json: values.json,
     input: {
-      clientId: values['client-id'],
+      clientId: values["client-id"],
       name: values.name,
-      ...(values.scopes !== undefined ? { scopes: parseScopesCsv(values.scopes) } : {}),
-      ...(values['store-scopes'] !== undefined
-        ? { storeScopes: parseScopesCsv(values['store-scopes']) }
+      ...(values.scopes !== undefined
+        ? { scopes: parseScopesCsv(values.scopes) }
         : {}),
-      ...(values['store-id'] ? { storeIds: values['store-id'] } : {}),
-      ...(values['store-external']
-        ? { externalStores: values['store-external'].map(parseExternalStoreSpec) }
+      ...(values["store-scopes"] !== undefined
+        ? { storeScopes: parseScopesCsv(values["store-scopes"]) }
+        : {}),
+      ...(values["store-id"] ? { storeIds: values["store-id"] } : {}),
+      ...(values["store-external"]
+        ? {
+            externalStores: values["store-external"].map(
+              parseExternalStoreSpec,
+            ),
+          }
         : {}),
       ...(issueCredential !== undefined ? { issueCredential } : {}),
-      ...(values['actor-id'] ? { actorId: values['actor-id'] } : {})
-    }
+      ...(values["actor-id"] ? { actorId: values["actor-id"] } : {}),
+    },
   };
 }
 
@@ -114,7 +123,7 @@ async function main() {
 
   let prisma;
   try {
-    ({ prisma } = await import('../src/db/prisma.js'));
+    ({ prisma } = await import("../src/db/prisma.js"));
     const bootstrapService = createServiceClientBootstrapService(prisma);
     const result = await bootstrapService.bootstrap(parsed.input);
 
@@ -126,24 +135,28 @@ async function main() {
     console.log(
       result.created
         ? `ServiceClient "${result.serviceClient.clientId}" criado (${result.serviceClient.id}).`
-        : `ServiceClient "${result.serviceClient.clientId}" atualizado (${result.serviceClient.id}).`
+        : `ServiceClient "${result.serviceClient.clientId}" atualizado (${result.serviceClient.id}).`,
     );
-    console.log(`Scopes globais: ${result.serviceClient.scopes.join(', ')}`);
+    console.log(`Scopes globais: ${result.serviceClient.scopes.join(", ")}`);
     console.log(`Lojas com grant: ${result.stores.length}`);
     for (const store of result.stores) {
       console.log(
-        `  - ${store.name} (id=${store.id}, externalId=${store.externalId ?? 'null'}): ${store.scopes.join(', ')}`
+        `  - ${store.name} (id=${store.id}, externalId=${store.externalId ?? "null"}): ${store.scopes.join(", ")}`,
       );
     }
 
     if (result.credential) {
-      console.log('\n[ATENÇÃO] Credencial emitida uma única vez (armazenada apenas como hash SHA-256):');
+      console.log(
+        "\n[ATENÇÃO] Credencial emitida uma única vez (armazenada apenas como hash SHA-256):",
+      );
       console.log(`  credentialId: ${result.credential.credentialId}`);
       console.log(`  clientId:     ${result.serviceClient.clientId}`);
       console.log(`  clientSecret: ${result.credential.clientSecret}`);
-      console.log('Guarde o clientSecret no cofre/variáveis de ambiente do SGM. Ele não pode ser recuperado depois.');
+      console.log(
+        "Guarde o clientSecret no cofre/variáveis de ambiente do SGM. Ele não pode ser recuperado depois.",
+      );
     } else {
-      console.log('\nNenhuma nova credencial foi emitida nesta execução.');
+      console.log("\nNenhuma nova credencial foi emitida nesta execução.");
     }
   } finally {
     if (prisma) {
@@ -152,10 +165,14 @@ async function main() {
   }
 }
 
-const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+const isMain =
+  process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
   main().catch((error) => {
-    console.error(`Falha no bootstrap do cliente de serviço: ${sanitizeErrorText(error?.message || error)}`);
+    console.error(
+      `Falha no bootstrap do cliente de serviço: ${sanitizeErrorText(error?.message || error)}`,
+    );
     process.exitCode = 1;
   });
 }
+
