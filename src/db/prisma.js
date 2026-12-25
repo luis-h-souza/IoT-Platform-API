@@ -24,4 +24,13 @@ if (env.NODE_ENV === 'test') {
   });
 }
 
-export const prisma = new PrismaClient({ adapter });
+// Aguarda mais tempo no cold-start do Neon para evitar P2028 no padrão de 2000ms.
+export const DEFAULT_TRANSACTION_OPTIONS = Object.freeze({
+  maxWait: 10_000,
+  timeout: 15_000
+});
+
+export const prisma = new PrismaClient({
+  adapter,
+  transactionOptions: DEFAULT_TRANSACTION_OPTIONS
+});

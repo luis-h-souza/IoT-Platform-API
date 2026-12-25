@@ -12,12 +12,13 @@ test('imports the generated TypeScript client and initializes one Prisma Client 
   const script = `
     import assert from 'node:assert/strict';
     import { PrismaClient } from './src/generated/prisma/client.ts';
-    import { prisma } from './src/db/prisma.js';
+    import { DEFAULT_TRANSACTION_OPTIONS, prisma } from './src/db/prisma.js';
 
     assert.equal(typeof PrismaClient, 'function');
     assert.equal(typeof prisma, 'object');
     assert.equal(typeof prisma.$connect, 'function');
     assert.equal(typeof prisma.$disconnect, 'function');
+    assert.deepEqual(DEFAULT_TRANSACTION_OPTIONS, { maxWait: 10_000, timeout: 15_000 });
     await prisma.$disconnect();
     console.log('Prisma Client initialized');
   `;
