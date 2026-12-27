@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { after, test } from 'node:test';
 import { createApp } from '../../src/app.js';
+import { createMemoryRateLimitStore } from '../../src/middlewares/rate-limit.js';
 import {
   CommandStatus,
   DeviceStatus,
@@ -27,7 +28,7 @@ const sectorService = createSectorService(prisma);
 const serviceAuthService = createServiceAuthService(prisma);
 
 async function withAppServer(run) {
-  const app = createApp({ prisma });
+  const app = createApp({ prisma, rateLimitStore: createMemoryRateLimitStore() });
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   try {

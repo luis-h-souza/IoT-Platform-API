@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import test from 'node:test';
 import { ServiceClientStatus } from '../../src/generated/prisma/enums.ts';
 import { createApp } from '../../src/app.js';
+import { createMemoryRateLimitStore } from '../../src/middlewares/rate-limit.js';
 import { SGM_SCOPES } from '../../src/modules/security/scopes.js';
 import { generateOpaqueSecret, hashSecret } from '../../src/shared/utils/crypto.js';
 
@@ -139,7 +140,7 @@ async function withTestServer(app, run) {
 
 test('HTTP security: enforces auth, propagates request IDs, and translates ZodError/ServiceError safely', async () => {
   const prisma = makeHttpMockPrisma();
-  const app = createApp({ prisma });
+  const app = createApp({ prisma, rateLimitStore: createMemoryRateLimitStore() });
 
   await withTestServer(app, async (baseUrl) => {
     const unauthSgm = await fetch(`${baseUrl}/v1/sgm/stores`, {

@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "version": 2,
+  "buildCommand": "npx prisma generate",
   "rewrites": [
     {
       "source": "/(.*)",
@@ -9,7 +10,8 @@
   ],
   "functions": {
     "api/index.js": {
-      "maxDuration": 30
+      "maxDuration": 30,
+      "includeFiles": "{src/generated/prisma/**,node_modules/@prisma/client/package.json,node_modules/@prisma/client/runtime/{client.*,query_compiler_*_bg.postgresql.*},node_modules/@prisma/client-runtime-utils/**}"
     }
   }
 }

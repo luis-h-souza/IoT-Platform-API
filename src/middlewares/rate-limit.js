@@ -145,6 +145,10 @@ export function resolveRateLimitStore({
     return rateLimitStore;
   }
 
+  if (env.NODE_ENV === 'test') {
+    return createMemoryRateLimitStore({ now });
+  }
+
   if (env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN) {
     return createUpstashRateLimitStore({
       url: env.UPSTASH_REDIS_REST_URL,
